@@ -1,0 +1,124 @@
+
+#include "Inim_Medio.h"
+#include "Jogador.h"
+#include "Gerenciador_Colisoes.h"
+#include "Projetil.h"
+
+Inim_Medio::Inim_Medio(Gerenciador_Colisoes* gerenciador)
+    : Inimigo(2, "Inimigo Medio", 2),
+    tempoDisparo(0.f),
+    intervaloDisparo(2.f),
+    GC(gerenciador),
+    velocidade(2.f),
+    direcao(1)
+{
+    Retangulo.setSize(sf::Vector2f(60.f, 60.f));
+    Retangulo.setFillColor(sf::Color(255, 140, 0));
+    Retangulo.setPosition(800.f, 400.f);
+
+    pFig = &Retangulo;
+}
+Inim_Medio::~Inim_Medio()
+{
+}
+
+sf::FloatRect Inim_Medio::getLados()
+{
+    return Retangulo.getGlobalBounds();
+}
+
+sf::RectangleShape& Inim_Medio::getRetangulo()
+{
+    return Retangulo;
+}
+
+void Inim_Medio::mover()
+{
+    if (GC == nullptr)
+        return;
+
+    sf::FloatRect inimigo = getLados();
+
+    float centroX = inimigo.left + inimigo.width / 2.f;
+    float abaixo = inimigo.top + inimigo.height + 3.f;
+
+    // Não anda enquanto estiver no ar.
+    if (!GC->temPlataformaAbaixo(centroX, abaixo))
+        return;
+
+    // Verifica se existe plataforma à frente.
+    float frenteDireita = inimigo.left + inimigo.width + velocidade;
+    float frenteEsquerda = inimigo.left - velocidade;
+
+    bool direita = GC->temPlataformaAbaixo(frenteDireita, abaixo);
+    bool esquerda = GC->temPlataformaAbaixo(frenteEsquerda, abaixo);
+
+    if (direcao == 1 && !direita)
+    {
+        if (esquerda)
+            direcao = -1;
+        else
+            return;
+    }
+    else if (direcao == -1 && !esquerda)
+    {
+        if (direita)
+            direcao = 1;
+        else
+            return;
+    }
+
+    Retangulo.move(velocidade * direcao, 0.f);
+}
+void Inim_Medio::disparar()
+{
+    if (GC == nullptr)
+        return;
+
+    float x = Retangulo.getPosition().x + 30.f;
+    float y = Retangulo.getPosition().y + 30.f;
+
+    Jogador* pJogador = GC->getJogadorAlvo(x, y);
+
+    if (pJogador == nullptr)
+        return;
+
+    sf::Vector2f posJogador = pJogador->getCirculo().getPosition();
+
+    float dx = posJogador.x + 35.f - x;
+    float dy = posJogador.y + 35.f - y;
+
+    Projetil* p = new Projetil(x, y, dx, dy);
+
+    GC->incluirProjetil(p);
+}
+
+void Inim_Medio::executar()
+{
+    mover();
+    aplicarGravidade();
+
+    tempoDisparo += 1.f / 60.f;
+
+    if (tempoDisparo >= intervaloDisparo)
+    {
+        disparar();
+        tempoDisparo = 0.f;
+    }
+}
+
+void Inim_Medio::salvar()
+{
+}
+
+void Inim_Medio::danificar(Jogador* p)
+{
+    if (p != nullptr)
+        p->tomarDano(nivel_maldade);
+}
+
+void Inim_Medio::setPoint(float px, float py)
+{
+    Entidade::setPoint(px, py);
+    Retangulo.setPosition(sf::Vector2f(px, py));
+}
